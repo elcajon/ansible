@@ -137,5 +137,8 @@
   changed_when: true
   when: security_unattended_upgrades_config is changed or security_unattended_upgrades_debconf is changed
 
+- name: Needrestart und rpcbind
+  ansible.builtin.import_tasks: services.yml
+
 - name: System-Wartung (Zeitsynchronisation & Reboot-Check)
   ansible.builtin.import_tasks: maintenance.yml

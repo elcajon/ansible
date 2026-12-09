@@ -1,0 +1,7 @@
+---
+# Host-spezifische Variablen für docker (LXC 101 auf proxmox).
+
+# Kein LUKS: Nach Sicherheitsupdates, die einen Neustart verlangen, startet
+# unattended-upgrades den Container selbst neu
+# (Uhrzeit: security_unattended_automatic_reboot_time).
+security_unattended_automatic_reboot: true

@@ -1,0 +1,7 @@
+---
+# Host-spezifische Variablen für pangolin (Hetzner, Reverse-Proxy).
+
+# Kein LUKS, keine abhängigen Gäste: Nach Sicherheitsupdates, die einen
+# Neustart verlangen, startet unattended-upgrades den Host selbst neu
+# (Uhrzeit: security_unattended_automatic_reboot_time).
+security_unattended_automatic_reboot: true

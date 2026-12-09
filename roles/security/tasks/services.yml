@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Dienst-Hygiene: needrestart nach Library-Updates, rpcbind ohne NFS abschalten.
+
+- name: Needrestart installieren
+  ansible.builtin.apt:
+    name: needrestart
+    state: present
+  when: security_needrestart_enabled | bool
+
+- name: Needrestart konfigurieren
+  # Drop-in statt needrestart.conf zu ändern, damit Paket-Updates die Datei
+  # nicht mit einem Konflikt-Dialog überschreiben wollen.
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/50-ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (security role) - nicht manuell bearbeiten
+      $nrconf{restart} = '{{ security_needrestart_mode }}';
+      # Kernel- und Microcode-Hinweise nur ausgeben, nicht interaktiv nachfragen.
+      # Ausstehende Reboots meldet update-inventory ohnehin am Ende des Laufs.
+      $nrconf{kernelhints} = -1;
+      $nrconf{ucodehints} = 0;
+      {% for pattern in security_needrestart_never_restart %}
+      $nrconf{override_rc}{qr({{ pattern }})} = 0;
+      {% endfor %}
+  when: security_needrestart_enabled | bool
+
+- name: NFS-Nutzung ermitteln (Proxmox-Storage)
+  # Auf Proxmox kann NFS-Storage konfiguriert sein, der gerade nicht gemountet ist.
+  ansible.builtin.command: grep -qE '^(nfs|cifs):' /etc/pve/storage.cfg
+  register: security_pve_nfs_storage
+  changed_when: false
+  failed_when: false
+  # Nur lesend; muss auch im Check-Modus laufen, sonst liefert der übersprungene
+  # Task rc=0 und rpcbind würde fälschlich als benötigt gelten.
+  check_mode: false
+  when:
+    - security_disable_rpcbind | bool
+    - "'rpcbind' in ansible_facts.packages"
+
+- name: Rpcbind stoppen und maskieren (keine NFS-Nutzung)
+  # Port 111 ist nur für NFS nötig. masked: true verhindert, dass ein
+  # Paket-Update (z. B. nfs-common auf Proxmox) den Dienst wieder aktiviert.
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop:
+    - rpcbind.socket
+    - rpcbind.service
+  when:
+    - security_disable_rpcbind | bool
+    - "'rpcbind' in ansible_facts.packages"
+    - ansible_facts.mounts | selectattr('fstype', 'match', '^nfs') | list | length == 0
+    - security_pve_nfs_storage.rc | default(1) != 0
