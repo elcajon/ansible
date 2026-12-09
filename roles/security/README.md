@@ -18,6 +18,11 @@ This role implements basic security measures on a Debian-based server.
   live value resets to 0 on reboot.
 - Configuration of unattended-upgrades for automatic security updates,
   with automatic reboots disabled by default
+- needrestart: services are restarted automatically after library updates
+  (e.g. glibc, openssl). Docker, containerd, tailscaled and Proxmox core
+  services are never restarted automatically.
+- rpcbind (port 111) is stopped and masked when it is installed but no NFS
+  share is mounted or configured as Proxmox storage.
 - Maintenance checks: ensures time synchronization (systemd-timesyncd) is
   active and reports a pending reboot in the play output
 
@@ -29,6 +34,10 @@ This role implements basic security measures on a Debian-based server.
 | security_ssh_hardening_options | see [defaults/main.yml](defaults/main.yml) | List of directives written to the SSH hardening drop-in. `PermitRootLogin prohibit-password` is kept because Ansible connects as root via SSH key. |
 | security_unattended_automatic_reboot | `False` | Updates install automatically, but required reboots are performed manually. Keep disabled on LUKS hosts that need operator-assisted unlock. |
 | security_unattended_automatic_reboot_time | `"08:00"` | Only used if automatic reboots are explicitly enabled. |
+| security_needrestart_enabled | `True` | Install and configure needrestart. |
+| security_needrestart_mode | `"a"` | `a` = restart services automatically, `l` = only list them. |
+| security_needrestart_never_restart | see [defaults/main.yml](defaults/main.yml) | Regex list of services never restarted automatically (in addition to the package defaults). |
+| security_disable_rpcbind | `True` | Stop and mask rpcbind if no NFS is in use. |
 
 ## Example
 
@@ -39,8 +48,10 @@ This role implements basic security measures on a Debian-based server.
       security_disable_ssh_for_tailscale: True
 ```
 
-Disable the automatic reboot on a specific host (e.g. a Proxmox hypervisor) via
-`host_vars`:
+Automatic reboots are enabled per host in `inventories/host_vars/` (currently
+`pangolin` and `docker`). unattended-upgrades only reboots after a run in which
+it installed packages itself; a reboot marker left by a manual update run is not
+acted on. Keep it disabled on LUKS hosts and on the Proxmox hypervisor:
 
 ```yaml
 # host_vars/proxmox.yml

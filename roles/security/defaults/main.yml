@@ -25,3 +25,28 @@ security_ssh_hardening_options:
 # update-inventory meldet ausstehende Neustarts am Ende des Update-Laufs.
 security_unattended_automatic_reboot: false
 security_unattended_automatic_reboot_time: "08:00"
+
+# --- needrestart ---
+# Startet Dienste nach Bibliotheks-Updates (z. B. glibc, openssl) automatisch
+# neu, damit sie nicht mit alten, verwundbaren Libraries weiterlaufen.
+# Ersetzt keinen Reboot bei Kernel- oder dbus-Updates.
+security_needrestart_enabled: true
+# a = automatisch neu starten, l = nur auflisten
+security_needrestart_mode: "a"
+# Zusätzlich zu den Paket-Defaults (u. a. docker, dbus, lxc, systemd-logind)
+# nie automatisch neu starten:
+# - containerd: hält die Container-Runtime
+# - tailscaled: würde laufende Ansible-/Tailscale-SSH-Sitzungen trennen
+# - Proxmox-Kerndienste: Neustarts übernehmen die PVE-Pakete selbst
+security_needrestart_never_restart:
+  - "^containerd"
+  - "^tailscaled"
+  - "^pve"
+  - "^corosync"
+  - "^qmeventd"
+  - "^spiceproxy"
+
+# --- rpcbind ---
+# rpcbind (Port 111) wird nur für NFS benötigt. Ist installiert, aber keine
+# NFS-Freigabe eingebunden, wird der Dienst gestoppt und maskiert.
+security_disable_rpcbind: true
