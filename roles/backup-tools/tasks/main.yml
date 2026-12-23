@@ -10,12 +10,16 @@
   args:
     creates: /usr/bin/rclone
     executable: /bin/bash
+  when: backup_tools_install_rclone | bool
 
 - name: RCLONE Config Verzeichnis erstellen
   ansible.builtin.file:
     path: /root/.config/rclone
     state: directory
-    mode: "0755"
+    owner: root
+    group: root
+    mode: "0700"
+  when: backup_tools_deploy_rclone_config | bool
 
 - name: RCLONE-Konfiguration anlegen
   # no_log: Der Config-Inhalt (Cloud-Storage-Zugangsdaten aus 1Password) darf
@@ -27,4 +31,6 @@
     group: root
     mode: "0600"
   no_log: true
-  when: rclone_config is defined and rclone_config | length > 0
+  when:
+    - backup_tools_deploy_rclone_config | bool
+    - rclone_config | default('') | length > 0
