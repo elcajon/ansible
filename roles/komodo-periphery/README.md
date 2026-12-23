@@ -24,7 +24,8 @@ as a systemd service** (instead of in a container), analogous to the
   installed (`install_periphery: "{{ docker | bool }}"`).
 - **Update** (`update-inventory.yaml` → `tasks/update.yml`): if Docker is present,
   Periphery is updated to the latest version — or installed, for hosts that have
-  Docker but not yet Periphery (transition cases).
+  Docker but not yet Periphery (transition cases). Hosts that already have a key
+  need no Komodo API access; only the setup checks their registration.
 
 ## Variables
 
@@ -39,6 +40,7 @@ as a systemd service** (instead of in a container), analogous to the
 | `periphery_stack_dir` | `/srv` | Stack dir (mirrors compose `PERIPHERY_STACK_DIR`). |
 | `periphery_include_disk_mounts` | `[/etc/hostname]` | Disk-report whitelist (mirrors compose). |
 | `periphery_onboarding_key_ttl` | `3600` | Lifetime of the onboarding key in seconds. |
+| `periphery_check_registration` | `true` | Ask Core whether a host with an existing key is registered. `tasks/update.yml` turns this off. |
 | `periphery_verify_retries` | `12` | How often `tasks/verify.yml` checks (every 5 s) whether Komodo sees the server. |
 | `periphery_disable_terminals` | `false` | Disable remote shell access. |
 

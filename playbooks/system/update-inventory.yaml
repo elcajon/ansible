@@ -1,4 +1,82 @@
 ---
+# Bestehende Server kommen ohne 1Password aus. Gebraucht wird es nur für Hosts
+# mit Tailscale im Initramfs und für Docker-Hosts ohne Komodo Periphery. Das
+# klärt sich hier, damit ein fehlender Zugang nicht mitten im Lauf abbricht.
+- name: Ermitteln, welche Hosts 1Password brauchen
+  hosts: tag_ansible
+  gather_facts: false
+  become: true
+  # Nicht erreichbare Hosts meldet das eigentliche Update-Play
+  ignore_unreachable: true
+
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+
+  tasks:
+    - name: Tailscale-Initramfs-Config suchen
+      ansible.builtin.stat:
+        path: /etc/tailscale/initramfs/config
+      register: update_inventory_initramfs
+
+    - name: Docker suchen
+      ansible.builtin.command: docker --version
+      register: update_inventory_docker
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: update_inventory_initramfs is not unreachable
+
+    - name: Key von Komodo Periphery suchen
+      ansible.builtin.stat:
+        path: "{{ periphery_root_directory | default('/srv/komodo-periphery') }}/keys/periphery.key"
+      register: update_inventory_periphery_key
+      when: update_inventory_initramfs is not unreachable
+
+    - name: Bedarf festhalten
+      ansible.builtin.set_fact:
+        update_inventory_needs_initramfs_key: "{{ update_inventory_initramfs.stat.exists | default(false) }}"
+        update_inventory_needs_komodo_api: >-
+          {{ update_inventory_docker.rc | default(1) == 0
+             and not update_inventory_periphery_key.stat.exists | default(true) }}
+
+- name: Zugang zu 1Password prüfen
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    update_inventory_hosts: "{{ groups['tag_ansible'] | default([]) | map('extract', hostvars) | list }}"
+    update_inventory_initramfs_hosts: >-
+      {{ update_inventory_hosts | selectattr('update_inventory_needs_initramfs_key', 'defined')
+         | selectattr('update_inventory_needs_initramfs_key') | map(attribute='inventory_hostname') | list }}
+    update_inventory_komodo_hosts: >-
+      {{ update_inventory_hosts | selectattr('update_inventory_needs_komodo_api', 'defined')
+         | selectattr('update_inventory_needs_komodo_api') | map(attribute='inventory_hostname') | list }}
+
+  tasks:
+    - name: Benötigte Einträge testweise lesen
+      block:
+        - name: Tailscale-Key für das Initramfs lesen
+          ansible.builtin.assert:
+            that: lookup('community.general.onepassword', 'Tailscale Token - Initramfs', field='Anmeldedaten', vault='CI') | length > 0
+          no_log: true
+          when: update_inventory_initramfs_hosts | length > 0
+
+        - name: Komodo-API-Zugang lesen
+          ansible.builtin.assert:
+            that:
+              - lookup('community.general.onepassword', 'Komodo', field='Key', vault='CI') | length > 0
+              - lookup('community.general.onepassword', 'Komodo', field='Secret', vault='CI') | length > 0
+          no_log: true
+          when: update_inventory_komodo_hosts | length > 0
+      rescue:
+        - name: Vor dem ersten Update abbrechen
+          ansible.builtin.fail:
+            msg: >-
+              Kein Zugang zu 1Password (Tresor CI), es wurde noch nichts geändert. Gebraucht wird er für:
+              {{ (update_inventory_initramfs_hosts | map('regex_replace', '$', ' (Tailscale-Key im Initramfs)') | list
+                  + update_inventory_komodo_hosts | map('regex_replace', '$', ' (Anmeldung bei Komodo)') | list) | join(', ') }}.
+              OP_SERVICE_ACCOUNT_TOKEN setzen (Aufruf im README) und erneut starten.
+
 - name: Update base-system on local host
   hosts: localhost
   gather_facts: true

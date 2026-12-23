@@ -41,6 +41,8 @@ ansible-playbook playbooks/system/setup-generic-debian-by-ip.yaml
 ansible-playbook playbooks/system/update-inventory.yaml
 ```
 
+`update-inventory.yaml` braucht 1Password nur für Hosts mit Tailscale im Initramfs und für Docker-Hosts ohne Komodo Periphery. Fehlt der Zugang dann, bricht es ab, bevor es etwas ändert.
+
 ### Neuen Server aufsetzen
 
 - Name und IP müssen unbenutzt sein. Existiert der Name schon im Tailnet, richtet das Playbook den vorhandenen Server erneut ein, statt einen neuen anzulegen.

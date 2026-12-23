@@ -19,6 +19,9 @@
       ansible.builtin.include_tasks: main.yml
       vars:
         install_periphery: true
+        # Hosts mit eigenem Key brauchen so beim Update keine Komodo-API und
+        # damit kein 1Password. Eine fehlende Anmeldung holt das Setup nach.
+        periphery_check_registration: false
 
     - name: Installierte Periphery-Version ermitteln
       ansible.builtin.shell: |
