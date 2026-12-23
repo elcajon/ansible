@@ -4,10 +4,33 @@
   gather_facts: false
 
   vars:
-    # Optional: Namen vorhandener Hetzner-Cloud-Firewalls, z. B.
-    # -e '{"server_firewalls": ["meine-firewall"]}'. Port 22 muss während der
-    # Einrichtung erreichbar sein.
-    server_firewalls: []
+    # Dauerhafte Hetzner-Cloud-Firewalls für neue Server. Der Standard lässt von
+    # außen nur ICMP und Tailscale zu; ausgehend ist alles erlaubt. Andere
+    # Firewalls: -e '{"server_firewalls": ["meine-firewall"]}'. Vorhandene Server
+    # und Firewalls ändert das Playbook nicht.
+    server_firewalls: [ansible-standard]
+    # Öffnet Port 22 nur für die Einrichtung; das letzte Play löst sie wieder,
+    # sobald Tailscale SSH den Zugang übernommen hat.
+    server_setup_firewall: ansible-setup-ssh
+    server_managed_firewalls:
+      - name: ansible-standard
+        rules:
+          - description: ICMP
+            direction: in
+            protocol: icmp
+            source_ips: ["0.0.0.0/0", "::/0"]
+          - description: Tailscale (direkte Verbindungen)
+            direction: in
+            protocol: udp
+            port: "41641"
+            source_ips: ["0.0.0.0/0", "::/0"]
+      - name: "{{ server_setup_firewall }}"
+        rules:
+          - description: SSH während der Einrichtung
+            direction: in
+            protocol: tcp
+            port: "22"
+            source_ips: ["0.0.0.0/0", "::/0"]
     hcloud_token: "{{ lookup('community.general.onepassword', 'Hetzner Cloud API', field='token', vault='CI') }}"
 
   vars_prompt:
@@ -63,6 +86,35 @@
         tailscale_ip: "{{ tailscale_info.stdout | default('') }}"
         use_existing_server: "{{ tailscale_info.rc is defined and tailscale_info.rc == 0 and tailscale_info.stdout != '' }}"
 
+    - name: Prüfen, ob der Server bei Hetzner schon existiert
+      hetzner.hcloud.server_info:
+        api_token: "{{ hcloud_token }}"
+        name: "{{ server_name }}"
+      register: hetzner_existing_server
+      when: not use_existing_server
+
+    - name: Vorhandene Firewalls lesen
+      hetzner.hcloud.firewall_info:
+        api_token: "{{ hcloud_token }}"
+      register: hetzner_firewalls
+      when: not use_existing_server
+
+    # Nur anlegen, nie anpassen: Eigene Änderungen in der Hetzner-Konsole bleiben.
+    - name: Fehlende Firewalls anlegen
+      hetzner.hcloud.firewall:
+        api_token: "{{ hcloud_token }}"
+        name: "{{ item.name }}"
+        rules: "{{ item.rules }}"
+        state: present
+      loop: "{{ server_managed_firewalls }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - not use_existing_server
+        - hetzner_existing_server.hcloud_server_info | length == 0
+        - item.name in server_firewalls or item.name == server_setup_firewall
+        - item.name not in hetzner_firewalls.hcloud_firewall_info | map(attribute='name')
+
     - name: Create Hetzner server via API
       hetzner.hcloud.server:
         api_token: "{{ hcloud_token }}"
@@ -71,7 +123,10 @@
         image: "{{ server_image }}"
         location: "{{ server_location }}"
         ssh_keys: ["{{ ssh_keys }}"]
-        firewalls: "{{ server_firewalls if server_firewalls | length > 0 else omit }}"
+        # Bei einem vorhandenen Server würde das Modul dessen Firewalls ersetzen
+        firewalls: >-
+          {{ (server_firewalls + [server_setup_firewall])
+             if hetzner_existing_server.hcloud_server_info | length == 0 else omit }}
         state: present
       register: created_server
       when: not use_existing_server
@@ -127,3 +182,44 @@
 
     - name: Apply server roles
       ansible.builtin.include_tasks: ../includes/apply-server-roles.yaml
+
+- name: Zugang für die Einrichtung wieder schließen
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    hcloud_token: "{{ lookup('community.general.onepassword', 'Hetzner Cloud API', field='token', vault='CI') }}"
+    server_setup_firewall: ansible-setup-ssh
+    new_server: "{{ groups['hetzner_single'] | first }}"
+    tailscale_ssh_ready: "{{ hostvars[new_server].security_tailscale_ssh_ready | default(false) | bool }}"
+
+  tasks:
+    - name: Server bei Hetzner suchen
+      hetzner.hcloud.server_info:
+        api_token: "{{ hcloud_token }}"
+        name: "{{ new_server }}"
+      register: hetzner_server
+
+    - name: Firewall für die Einrichtung suchen
+      hetzner.hcloud.firewall_info:
+        api_token: "{{ hcloud_token }}"
+        name: "{{ server_setup_firewall }}"
+      register: hetzner_setup_firewall
+
+    - name: Port 22 in der Cloud-Firewall schließen
+      hetzner.hcloud.firewall_resource:
+        api_token: "{{ hcloud_token }}"
+        firewall: "{{ server_setup_firewall }}"
+        servers: ["{{ new_server }}"]
+        state: absent
+      when:
+        - tailscale_ssh_ready
+        - hetzner_server.hcloud_server_info | length > 0
+        - hetzner_setup_firewall.hcloud_firewall_info | length > 0
+
+    - name: Hinweis, wenn Port 22 offen bleibt
+      ansible.builtin.debug:
+        msg: >-
+          Port 22 bleibt für {{ new_server }} in der Firewall {{ server_setup_firewall }} offen,
+          weil Tailscale SSH den Zugang nicht übernommen hat.
+      when: not tailscale_ssh_ready

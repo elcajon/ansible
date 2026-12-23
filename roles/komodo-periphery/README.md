@@ -44,12 +44,12 @@ as a systemd service** (instead of in a container), analogous to the
 
 ## Notes
 
-- The host needs the Tailscale tag `tag:komodo-client` to reach Core. New Docker
-  hosts get it from the auth key in 1Password (`Tailscale Token`, field `Docker`).
-  Without that key the setup continues and prints a warning.
+- The host needs the Tailscale tag `tag:komodo-client` to reach Core. It is
+  assigned by hand in the Tailscale console; the setup prints a reminder.
 - Periphery creates its own key on startup, even if it never reached Core. The
   role therefore asks Core whether it knows the server and requests a new
-  onboarding key if not. After fixing the tag, just run the playbook again.
+  onboarding key if not. After fixing the tag, just run the playbook
+  again, using the host's Tailscale name.
 - Both `komodo_core_address` (agent connection) and `komodo_api_url` (admin API
   call) use the **internal** Core address (Core's Tailscale IP `100.90.80.191:8080`).
   The public UI URL `https://komodo.max-venz.io` is behind the Pangolin auth proxy

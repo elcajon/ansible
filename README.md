@@ -44,8 +44,9 @@ ansible-playbook playbooks/system/update-inventory.yaml
 ### Neuen Server aufsetzen
 
 - Name und IP müssen unbenutzt sein. Existiert der Name schon im Tailnet, richtet das Playbook den vorhandenen Server erneut ein, statt einen neuen anzulegen.
+- Tailscale-Tags werden von Hand in der Konsole vergeben: `tag:komodo-client` für Docker-Hosts (sonst sieht Komodo den Server nicht) und `tag:ansible` für `update-inventory.yaml`. Das geht, sobald der Host im Tailnet erscheint; das Playbook weist darauf hin. Kam der Tag zu spät, das Playbook mit dem Tailscale-Namen des Hosts erneut starten. Es holt die Komodo-Anmeldung nach.
 - SSH wird erst im letzten Schritt abgeschaltet und nur, wenn Tailscale SSH aktiv ist.
-- Hetzner: Ohne `-e '{"server_firewalls": ["<name>"]}'` bekommt der Server keine Cloud-Firewall.
+- Hetzner: Neue Server bekommen die Cloud-Firewall `ansible-standard` (von außen nur ICMP und Tailscale). Port 22 ist nur während der Einrichtung offen. Soll ein Server direkt aus dem Internet erreichbar sein, eine passende Firewall mitgeben: `-e '{"server_firewalls": ["<name>"]}'`.
 - Restore-Test: Nur den Ordner des Stacks nach `/srv` zurückspielen. `/srv/komodo-periphery`, `/etc/newt` und `/var/lib/tailscale` gehören zur Identität des Originalservers und dürfen nicht auf einem zweiten Server laufen.
 
 ## Roles
@@ -74,7 +75,7 @@ Alle Secrets werden über `community.general.onepassword` aus dem Tresor **CI** 
 |---------|--------|
 | `Hetzner Cloud API` | `token` |
 | `Proxmox API` | `Host-Name`, `Benutzername`, `TokenID`, `Anmeldedaten`, `Pool` |
-| `Tailscale Token` | `Anmeldedaten`, optional `Docker` (Auth-Key mit denselben Tags plus `tag:komodo-client` für Docker-Hosts) |
+| `Tailscale Token` | `Anmeldedaten` |
 | `Tailscale Token - Initramfs` | `Anmeldedaten` (ephemerer Auth-Key für das Initramfs) |
 | `Komodo` | `Key`, `Secret` |
 | `Pangolin - Weinheim` | `Anmeldedaten`, `Host-Name`, `Organisation` |
