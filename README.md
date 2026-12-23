@@ -46,7 +46,6 @@ ansible-playbook playbooks/system/update-inventory.yaml
 - Name und IP müssen unbenutzt sein. Existiert der Name schon im Tailnet, richtet das Playbook den vorhandenen Server erneut ein, statt einen neuen anzulegen.
 - SSH wird erst im letzten Schritt abgeschaltet und nur, wenn Tailscale SSH aktiv ist.
 - Hetzner: Ohne `-e '{"server_firewalls": ["<name>"]}'` bekommt der Server keine Cloud-Firewall.
-- Rclone: Die Konfiguration mit allen Cloud-Zugängen landet auf jedem Server. Für Testserver weglassen mit `-e rclone_config=`.
 - Restore-Test: Nur den Ordner des Stacks nach `/srv` zurückspielen. `/srv/komodo-periphery`, `/etc/newt` und `/var/lib/tailscale` gehören zur Identität des Originalservers und dürfen nicht auf einem zweiten Server laufen.
 
 ## Roles
@@ -56,9 +55,8 @@ ansible-playbook playbooks/system/update-inventory.yaml
 | `base-system` | Grundlegende Systemkonfiguration |
 | `security` | SSH-Hardening, automatische Updates, IP-Forwarding, needrestart (keine Host-Firewall) |
 | `shell-config` | ZSH mit Oh-My-Zsh |
-| `container-tools` | Docker, ctop, `ip_nonlocal_bind` |
+| `container-tools` | Docker, `ip_nonlocal_bind` |
 | `komodo-periphery` | Komodo-Periphery-Agent als systemd-Dienst |
-| `backup-tools` | RCLONE für Cloud-Storage |
 | `monitoring-tools` | System-Monitoring |
 | `pangolin-newt` | Pangolin Newt Reverse-Proxy |
 | `tailscale-initramfs` | Hält Tailscale im Initramfs (LUKS-Entsperren) aktuell; nur Hosts mit `/etc/tailscale/initramfs/config` |
@@ -81,7 +79,6 @@ Alle Secrets werden über `community.general.onepassword` aus dem Tresor **CI** 
 | `Komodo` | `Key`, `Secret` |
 | `Pangolin - Weinheim` | `Anmeldedaten`, `Host-Name`, `Organisation` |
 | `MBA SSH - Public Key` | `Benutzername` |
-| `Rclone Config` | *(Dokument, geladen via `onepassword_doc`)* |
 
 ## Lizenz
 
