@@ -8,14 +8,17 @@ on:
     branches-ignore: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-syntax:
     name: Lint & Syntax Check (Ansible ${{ matrix.ansible-version }})
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        ansible-version: ["2.21"]
+        ansible-version: ["2.21", "2.22"]
 
     steps:
       - name: Checkout code
@@ -24,7 +27,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # ansible-core 2.21 supports controller Python 3.12-3.14.
+          # Python 3.14 is supported by ansible-core 2.21 and 2.22.
           python-version: "3.14"
       - name: Install Ansible, ansible-lint, yamllint
         run: |
@@ -35,6 +38,7 @@ jobs:
       - name: Install required Ansible collections
         run: |
           ansible-galaxy collection install -r requirements.yaml
+          ansible-galaxy collection list
 
       - name: Run ansible-lint
         run: |
@@ -49,11 +53,9 @@ jobs:
       - name: Syntax check main playbooks
         run: |
           ansible --version
-          for playbook in playbooks/*.yaml; do
-            if [ -f "$playbook" ]; then
-              echo "Checking syntax for: $playbook"
-              ansible-playbook --syntax-check "$playbook"
-            fi
+          for playbook in playbooks/infrastructure/*.yaml playbooks/system/*.yaml; do
+            echo "Checking syntax for: $playbook"
+            ansible-playbook -i localhost, --syntax-check "$playbook"
           done
 
       - name: Validate Jinja2 templates

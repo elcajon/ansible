@@ -3,9 +3,6 @@
   hosts: localhost
   gather_facts: false
 
-  vars:
-    tailscale_token: "{{ lookup('community.general.onepassword', 'Tailscale Token', field='Anmeldedaten', vault='CI') }}"
-
   vars_prompt:
     - name: server_name
       prompt: Enter the DNS name or IP address of the server to configure
@@ -50,7 +47,9 @@
       block:
         - name: Add target host to dynamic inventory
           ansible.builtin.add_host:
-            name: "{{ use_tailscale | default(false) | ternary(tailscale_ip, server_name) }}"
+            # Name statt IP, damit inventories/host_vars/<name>.yml greift
+            name: "{{ server_name }}"
+            ansible_host: "{{ use_tailscale | default(false) | ternary(tailscale_ip, server_name) }}"
             groups: generic_debian
             ansible_user: root
             server_name: "{{ server_name }}"
@@ -81,8 +80,3 @@
 
     - name: Apply server roles
       ansible.builtin.include_tasks: ../includes/apply-server-roles.yaml
-
-    - name: Set up Proxmox
-      ansible.builtin.include_role:
-        name: proxmox-setup
-      when: proxmox | bool

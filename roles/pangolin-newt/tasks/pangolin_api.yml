@@ -24,12 +24,26 @@
   register: site_defaults_response
   no_log: true
   changed_when: false
+  failed_when: false
+
+- name: Antwort mit Site-Defaults prüfen
+  # Eigener Task, weil no_log oben auch die Fehlerursache verdeckt.
+  ansible.builtin.assert:
+    that:
+      - site_defaults_response.status | default(0) == 200
+      - site_defaults_response.json.data.newtId | default('') | length > 0
+      - site_defaults_response.json.data.newtSecret | default('') | length > 0
+      - site_defaults_response.json.data.endpoint | default('') | length > 0
+    fail_msg: >-
+      Die Pangolin-API liefert keine Site-Defaults (HTTP-Status
+      {{ site_defaults_response.status | default('keiner') }}, -1 = nicht erreichbar):
+      {{ site_defaults_response.json.message | default(site_defaults_response.msg) | default('keine Meldung') }}
+      Ist Tailscale auf diesem Rechner verbunden?
 
 - name: Parse site defaults JSON
   ansible.builtin.set_fact:
     site_defaults: "{{ site_defaults_response.json }}"
   no_log: true
-  when: site_defaults_response.json is defined
 
 - name: Create site via Pangolin API
   ansible.builtin.uri:
@@ -57,4 +71,12 @@
   register: create_site_result
   no_log: true
   changed_when: true
-  when: site_defaults is defined and site_defaults.data is defined and site_defaults.data is not none
+  failed_when: false
+
+- name: Anlegen der Site prüfen
+  ansible.builtin.assert:
+    that: create_site_result.status | default(0) in [200, 201]
+    fail_msg: >-
+      Pangolin hat die Site "{{ site_name }}" nicht angelegt (HTTP-Status
+      {{ create_site_result.status | default('keiner') }}):
+      {{ create_site_result.json.message | default(create_site_result.msg) | default('keine Meldung') }}

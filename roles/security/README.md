@@ -4,14 +4,16 @@ This role implements basic security measures on a Debian-based server.
 
 ## Features
 
-- SSH hardening via a drop-in file (`/etc/ssh/sshd_config.d/99-hardening.conf`)
-  so it cannot be overridden by cloud-init or distribution drop-ins. The
+- SSH hardening via a drop-in file (`/etc/ssh/sshd_config.d/00-hardening.conf`).
+  sshd uses the first match and loads drop-ins alphabetically, so `00-` takes
+  precedence over cloud-init (`50-cloud-init.conf`). The
   effective configuration is validated with `sshd -t` before SSH is restarted,
   and SSH is only restarted when the configuration actually changed.
 - Optional: Disable (and mask) the SSH service for systems that should only be
   accessible via Tailscale. Masking ensures the service stays down even after an
-  `openssh-server` package update would otherwise re-enable it. Access is
-  expected via Tailscale SSH.
+  `openssh-server` package update would otherwise re-enable it. SSH is only
+  disabled when Tailscale is connected and Tailscale SSH is enabled; otherwise
+  the role leaves SSH alone and prints a warning.
 - Enable IPv4 & IPv6 forwarding via a persistent sysctl drop-in
   (`/etc/sysctl.d/99-ip-forward.conf`), e.g. for Tailscale exit nodes. Managed as
   a file (not set live) so it stays idempotent even in LXC containers, where the
@@ -31,6 +33,7 @@ This role implements basic security measures on a Debian-based server.
 | Variable | Default Value | Description |
 |----------|---------------|-------------|
 | security_disable_ssh_for_tailscale | `False` | If `True`, the SSH service is disabled (for hosts that should only be reachable via Tailscale). |
+| security_defer_ssh_disable | `False` | Skip disabling SSH in this role run. The setup playbooks use this and call `tasks/disable_ssh.yml` as their last step. |
 | security_ssh_hardening_options | see [defaults/main.yml](defaults/main.yml) | List of directives written to the SSH hardening drop-in. `PermitRootLogin prohibit-password` is kept because Ansible connects as root via SSH key. |
 | security_unattended_automatic_reboot | `False` | Updates install automatically, but required reboots are performed manually. Keep disabled on LUKS hosts that need operator-assisted unlock. |
 | security_unattended_automatic_reboot_time | `"08:00"` | Only used if automatic reboots are explicitly enabled. |

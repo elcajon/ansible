@@ -14,15 +14,15 @@
 
 - name: Komodo-Verzeichnisse anlegen
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ item.path }}"
     state: directory
     owner: root
     group: root
-    mode: "0755"
+    mode: "{{ item.mode }}"
   loop:
-    - /etc/komodo
-    - "{{ periphery_root_directory }}"
-    - "{{ periphery_root_directory }}/keys"
+    - { path: /etc/komodo, mode: "0755" }
+    - { path: "{{ periphery_root_directory }}", mode: "0755" }
+    - { path: "{{ periphery_root_directory }}/keys", mode: "0700" }
   when: install_periphery | default(false)
 
 - name: Update-/Installations-Skript für Periphery kopieren

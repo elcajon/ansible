@@ -19,11 +19,11 @@
   when: "'openssh-server' in ansible_facts.packages"
 
 - name: SSH Hardening (Drop-in-Konfiguration)
-  # Schreibt die Hardening-Einstellungen als Drop-in. Dieses wird nach der
-  # Haupt-sshd_config und nach Cloud-Init-Drop-ins geladen und kann daher
-  # nicht versehentlich überschrieben werden (z. B. PasswordAuthentication).
+  # Bei sshd gewinnt der erste Treffer, Drop-ins laden alphabetisch. Mit "00-"
+  # greift das Hardening vor Cloud-Init (50-cloud-init.conf), das sonst z. B.
+  # PasswordAuthentication wieder einschalten könnte.
   ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/99-hardening.conf
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
     owner: root
     group: root
     mode: "0644"
@@ -34,6 +34,11 @@
       {% endfor %}
   register: security_ssh_hardening
   when: "'openssh-server' in ansible_facts.packages"
+
+- name: Altes Hardening-Drop-in entfernen (früherer Name)
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/99-hardening.conf
+    state: absent
 
 - name: Privilege-Separation-Verzeichnis für die sshd-Validierung sicherstellen
   # sshd -t benötigt /run/sshd. Bei nur über Tailscale erreichbaren Hosts ist
@@ -69,20 +74,8 @@
     - security_ssh_hardening is changed or security_ssh_include is changed
 
 - name: SSH deaktivieren (Login nur über Tailscale)
-  # Deaktiviert den SSH-Dienst, wenn der Server nur über Tailscale erreichbar sein soll.
-  # masked: true verhindert, dass der Dienst von irgendetwas wieder gestartet wird –
-  # insbesondere durch dpkg-postinst bei einem openssh-server-Update. Ohne Maskierung
-  # kommt SSH nach Paketupdate + Reboot wieder hoch (jedes Mal "changed").
-  # Unkritisch, da der Zugang über Tailscale SSH (--ssh) erfolgt.
-  ansible.builtin.systemd:
-    name: "{{ item }}"
-    state: stopped
-    enabled: false
-    masked: true
-  loop:
-    - ssh.service
-    - ssh.socket
-  when: security_disable_ssh_for_tailscale | default(False) or 'tailscale' in ansible_facts.packages
+  ansible.builtin.import_tasks: disable_ssh.yml
+  when: not (security_defer_ssh_disable | bool)
 
 - name: IPv4 & IPv6 Forwarding persistent konfigurieren
   # Notwendig u. a. für Tailscale-Exit-Nodes (auch in LXC-Containern).
@@ -107,7 +100,7 @@
   # Nur die eigene Drop-in-Datei anwenden (nicht "sysctl --system"): in LXC sind
   # diverse fremde Keys read-only, ein systemweites Anwenden würde mit rc=1
   # scheitern. Nur wenn sich die Datei geändert hat -> kein churn im Normalbetrieb.
-  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-ip-forward.conf
+  ansible.builtin.command: sysctl -e -p /etc/sysctl.d/99-ip-forward.conf
   changed_when: false
   when: security_ip_forward_config is changed
 

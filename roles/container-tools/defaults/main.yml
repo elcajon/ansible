@@ -2,3 +2,9 @@
 ---
 # defaults file for container-tools
 install_docker: false
+
+# Inhalt von /etc/docker/daemon.json; wird nur bei einer Neuinstallation von
+# Docker geschrieben
+container_tools_docker_daemon_config:
+  log-driver: local
+  live-restore: true

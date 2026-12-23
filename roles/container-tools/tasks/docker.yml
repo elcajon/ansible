@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Docker aus dem offiziellen apt-Repository installieren. Hosts mit vorhandenem
+# Docker (z. B. über get.docker.com installiert) bleiben unverändert.
+
+- name: Prüfe ob Docker bereits installiert ist
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: docker_binary
+
+- name: Docker aus dem offiziellen Repository installieren
+  when: not docker_binary.stat.exists
+  block:
+    - name: Voraussetzungen für das Docker-Repository installieren
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - python3-debian # von deb822_repository benötigt
+        state: present
+        update_cache: true
+
+    - name: Docker-Repository einrichten
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: stable
+        architectures: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+        signed_by: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+
+    - name: Docker-Konfigurationsverzeichnis anlegen
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Docker-Daemon konfigurieren
+      # Vor der Installation, damit Docker gleich damit startet. Eine vorhandene
+      # Datei wird nicht überschrieben.
+      # - log-driver local: begrenzt und rotiert Container-Logs (json-file nicht)
+      # - live-restore: Container laufen weiter, wenn unattended-upgrades Docker
+      #   aktualisiert und den Daemon neu startet
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: "{{ container_tools_docker_daemon_config | to_nice_json }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+        force: false
+
+    - name: Docker-Pakete installieren
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+- name: Docker starten und aktivieren
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true

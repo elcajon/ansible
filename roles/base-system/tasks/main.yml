@@ -4,13 +4,13 @@
 - name: Include Linux-specific tasks for Debian-based systems
   ansible.builtin.include_tasks: debian.yml
   when:
-    - ansible_os_family == "Debian"
+    - ansible_facts['os_family'] == "Debian"
     - not skip_os_specific_tasks | default(false)
 
 - name: Include macOS-specific tasks
   ansible.builtin.include_tasks: macos.yml
   when:
-    - ansible_system == "Darwin"
+    - ansible_facts['system'] == "Darwin"
     - not skip_os_specific_tasks | default(false)
 
 - name: Set timezone on all systems

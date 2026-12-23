@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: MIT-0
 ---
 # tasks file for container-tools
-# Upstream-Installer get.docker.com ist der offiziell empfohlene Weg,
-# daher bewusst curl im Shell-Task statt get_url.
-- name: Docker installieren # noqa: command-instead-of-module
-  ansible.builtin.shell: |
-    curl -fsSL https://get.docker.com -o get-docker.sh
-    sh get-docker.sh
-    rm get-docker.sh
-  args:
-    creates: /usr/bin/docker
+- name: Docker installieren
+  ansible.builtin.include_tasks: docker.yml
+  when: install_docker | default(false)
+
+- name: Binden auf noch nicht vorhandene IPs erlauben
+  ansible.builtin.include_tasks: nonlocal_bind.yml
   when: install_docker | default(false)
 
 - name: Prüfe ob ctop bereits installiert ist

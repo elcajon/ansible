@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Container veröffentlichen ihre Ports auf der Tailscale-IP. Nach einem Neustart
+# ist Docker oft vor tailscale0 bereit; ohne diese Einstellung schlägt das
+# Binden dann fehl und der Container bleibt liegen.
+
+- name: Binden auf nicht vorhandene IPs persistent erlauben (ip_nonlocal_bind)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-nonlocal-bind.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (container-tools role) - nicht manuell bearbeiten
+      net.ipv4.ip_nonlocal_bind = 1
+  register: container_tools_nonlocal_bind
+
+- name: Einstellung ip_nonlocal_bind live anwenden # noqa: no-handler
+  # Nur die eigene Datei: "sysctl --system" scheitert in LXC an read-only Keys.
+  ansible.builtin.command: sysctl -e -p /etc/sysctl.d/99-nonlocal-bind.conf
+  changed_when: false
+  when: container_tools_nonlocal_bind is changed

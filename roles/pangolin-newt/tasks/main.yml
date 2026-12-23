@@ -13,21 +13,8 @@
     - install_newt | default(False)
     - not newt_envfile.stat.exists
 
-- name: Update/Installations-Skript für Newt kopieren
-  ansible.builtin.template:
-    src: newt_update.j2
-    dest: /etc/cron.daily/newt_update
-    owner: root
-    group: root
-    mode: "0755"
-  when: install_newt | default(False)
-
-- name: Initialer Download der Newt-Binary
-  ansible.builtin.command: /etc/cron.daily/newt_update
-  args:
-    creates: /usr/local/bin/newt
-  when: install_newt | default(False)
-
+# Zugangsdaten sofort sichern, noch vor dem Download: Bricht der Lauf danach ab,
+# verwendet der nächste Lauf diese Site weiter, statt eine zweite anzulegen.
 - name: Newt-Konfigurationsverzeichnis anlegen
   ansible.builtin.file:
     path: /etc/newt
@@ -61,6 +48,21 @@
   when:
     - install_newt | default(False)
     - not newt_envfile.stat.exists
+
+- name: Update/Installations-Skript für Newt kopieren
+  ansible.builtin.template:
+    src: newt_update.j2
+    dest: /etc/cron.daily/newt_update
+    owner: root
+    group: root
+    mode: "0755"
+  when: install_newt | default(False)
+
+- name: Initialer Download der Newt-Binary
+  ansible.builtin.command: /etc/cron.daily/newt_update
+  args:
+    creates: /usr/local/bin/newt
+  when: install_newt | default(False)
 
 - name: Newt Systemd Service aus Template erzeugen
   ansible.builtin.template:

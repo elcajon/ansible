@@ -40,3 +40,6 @@ periphery_stack_dir: "/srv"
 periphery_disable_terminals: false
 periphery_include_disk_mounts:
   - /etc/hostname
+
+# Gültigkeit des Onboarding-Keys in Sekunden (nur für den ersten Connect nötig)
+periphery_onboarding_key_ttl: 3600

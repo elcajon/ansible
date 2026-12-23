@@ -4,4 +4,4 @@
 - name: Set timezone on Linux systems
   community.general.timezone:
     name: "{{ system_timezone | default('Europe/Berlin') }}"
-  when: ansible_system == "Linux"
+  when: ansible_facts['system'] == "Linux"

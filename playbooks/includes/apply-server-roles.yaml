@@ -1,6 +1,6 @@
 ---
 # Gemeinsame Rollen-Anwendung für alle Setup-Playbooks
-# Erwartet Variablen: docker, tailscale, newt, server_name
+# Erwartet Variablen: docker, tailscale, newt, server_name; optional: proxmox
 - name: Set up base system
   ansible.builtin.include_role:
     name: base-system
@@ -9,7 +9,8 @@
   ansible.builtin.include_role:
     name: security
   vars:
-    security_disable_ssh_for_tailscale: "{{ tailscale | bool }}"
+    # Erst ganz am Ende abschalten: Das Playbook ist selbst noch über sshd verbunden
+    security_defer_ssh_disable: true
 
 - name: Configure shell
   ansible.builtin.include_role:
@@ -49,3 +50,18 @@
     pangolin_organization_id: "{{ lookup('community.general.onepassword', 'Pangolin - Weinheim', field='Organisation', vault='CI') }}"
     site_name: "{{ server_name }}"
   when: newt | bool
+
+- name: Set up Proxmox
+  ansible.builtin.include_role:
+    name: proxmox-setup
+  when: proxmox | default(false) | bool
+
+- name: Ausstehende Dienst-Neustarts ausführen
+  ansible.builtin.meta: flush_handlers
+
+- name: SSH deaktivieren (Login nur über Tailscale)
+  ansible.builtin.include_role:
+    name: security
+    tasks_from: disable_ssh.yml
+  vars:
+    security_disable_ssh_for_tailscale: "{{ tailscale | bool }}"

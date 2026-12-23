@@ -1,6 +1,15 @@
 ---
-# Update-Tasks für ctop
-# Prüft ob ctop installiert ist und aktualisiert bei Bedarf
+# Update-Tasks für Docker-Hosts: ip_nonlocal_bind sicherstellen und ctop
+# aktualisieren, falls installiert
+
+- name: Prüfe ob Docker installiert ist
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: container_tools_docker_binary
+
+- name: Binden auf noch nicht vorhandene IPs erlauben
+  ansible.builtin.include_tasks: nonlocal_bind.yml
+  when: container_tools_docker_binary.stat.exists
 
 - name: Prüfe ob ctop installiert ist
   ansible.builtin.stat:
