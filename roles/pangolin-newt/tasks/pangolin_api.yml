@@ -4,6 +4,10 @@
 # landen Token und Site-Secrets weder auf einer Kommandozeile (ps auf dem
 # Zielhost) noch im Ansible-Log (log_path); no_log deckt zusätzlich die
 # registrierten Ergebnisse ab.
+# Sie laufen vom Control-Node aus: Die Integration API ist nur über Tailscale
+# erreichbar, und ein neuer Zielhost ist dafür nicht zwingend im Tailnet. So
+# gelangt auch das API-Token nicht auf den Zielhost. ansible_playbook_python,
+# weil der Interpreter aus den Plays (/usr/bin/python3) für den Zielhost gilt.
 - name: Get site defaults from Pangolin API
   ansible.builtin.uri:
     url: >-
@@ -13,6 +17,10 @@
     headers:
       Authorization: "Bearer {{ lookup('env', 'pangolin_api_token') | default(pangolin_api_token, true) }}"
     return_content: true
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   register: site_defaults_response
   no_log: true
   changed_when: false
@@ -42,6 +50,10 @@
       address: "{{ site_defaults.data.clientAddress | default('') }}"
       type: "{{ pangolin_site_type }}"
     status_code: [200, 201]
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   register: create_site_result
   no_log: true
   changed_when: true
