@@ -5,7 +5,3 @@
 # Neustart verlangen, startet unattended-upgrades den Host selbst neu
 # (Uhrzeit: security_unattended_automatic_reboot_time).
 security_unattended_automatic_reboot: true
-
-# zerobyte bindet /root/.config/rclone vom Host ein und bringt ein eigenes
-# rclone mit. Der Host braucht deshalb nur die Konfiguration.
-backup_tools_deploy_rclone_config: true

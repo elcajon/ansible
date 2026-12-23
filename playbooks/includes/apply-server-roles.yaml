@@ -20,10 +20,6 @@
   ansible.builtin.include_role:
     name: monitoring-tools
 
-- name: Set up backup tools
-  ansible.builtin.include_role:
-    name: backup-tools
-
 - name: Set up container tools
   ansible.builtin.include_role:
     name: container-tools

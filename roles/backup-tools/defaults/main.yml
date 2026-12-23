@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: MIT-0
----
-# defaults file for backup-tools
-# Beides standardmäßig aus: Die Konfiguration enthält alle Cloud-Zugänge und
-# gehört nur auf Hosts, die sie brauchen (derzeit pangolin für zerobyte, siehe
-# inventories/host_vars/pangolin.yml).
-backup_tools_install_rclone: false
-backup_tools_deploy_rclone_config: false
-rclone_config: ""

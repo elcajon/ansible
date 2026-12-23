@@ -57,7 +57,6 @@ ansible-playbook playbooks/system/update-inventory.yaml
 | `shell-config` | ZSH mit Oh-My-Zsh |
 | `container-tools` | Docker, `ip_nonlocal_bind` |
 | `komodo-periphery` | Komodo-Periphery-Agent als systemd-Dienst |
-| `backup-tools` | Rclone, standardmäßig aus; Konfiguration nur auf `pangolin` |
 | `monitoring-tools` | System-Monitoring |
 | `pangolin-newt` | Pangolin Newt Reverse-Proxy |
 | `tailscale-initramfs` | Hält Tailscale im Initramfs (LUKS-Entsperren) aktuell; nur Hosts mit `/etc/tailscale/initramfs/config` |
@@ -80,7 +79,6 @@ Alle Secrets werden über `community.general.onepassword` aus dem Tresor **CI** 
 | `Komodo` | `Key`, `Secret` |
 | `Pangolin - Weinheim` | `Anmeldedaten`, `Host-Name`, `Organisation` |
 | `MBA SSH - Public Key` | `Benutzername` |
-| `Rclone Config` | *(Dokument, geladen via `onepassword_doc`)* |
 
 ## Lizenz
 
