@@ -121,6 +121,8 @@
       ansible.builtin.include_tasks: ../includes/setup-host-tailscale.yaml
       vars:
         host_tailscale_authkey: "{{ lookup('community.general.onepassword', 'Tailscale Token', field='Anmeldedaten', vault='CI') }}"
+        host_tailscale_args: "--ssh --accept-dns=true --accept-routes=false --advertise-exit-node"
+        host_tailscale_komodo_tag: "tag:komodo-client"
       when: tailscale | bool
 
     - name: Apply server roles

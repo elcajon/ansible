@@ -39,10 +39,17 @@ as a systemd service** (instead of in a container), analogous to the
 | `periphery_stack_dir` | `/srv` | Stack dir (mirrors compose `PERIPHERY_STACK_DIR`). |
 | `periphery_include_disk_mounts` | `[/etc/hostname]` | Disk-report whitelist (mirrors compose). |
 | `periphery_onboarding_key_ttl` | `3600` | Lifetime of the onboarding key in seconds. |
+| `periphery_verify_retries` | `12` | How often `tasks/verify.yml` checks (every 5 s) whether Komodo sees the server. |
 | `periphery_disable_terminals` | `false` | Disable remote shell access. |
 
 ## Notes
 
+- The host needs the Tailscale tag `tag:komodo-client` to reach Core. New Docker
+  hosts get it from the auth key in 1Password (`Tailscale Token`, field `Docker`).
+  Without that key the setup continues and prints a warning.
+- Periphery creates its own key on startup, even if it never reached Core. The
+  role therefore asks Core whether it knows the server and requests a new
+  onboarding key if not. After fixing the tag, just run the playbook again.
 - Both `komodo_core_address` (agent connection) and `komodo_api_url` (admin API
   call) use the **internal** Core address (Core's Tailscale IP `100.90.80.191:8080`).
   The public UI URL `https://komodo.max-venz.io` is behind the Pangolin auth proxy
