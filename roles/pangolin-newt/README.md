@@ -12,6 +12,13 @@ This role installs and configures Newt on a Debian-based server.
 - Migration of credentials from a legacy `newt.service` command line
 - An incomplete existing configuration fails instead of creating a new identity
 
+## Pangolin API access
+
+The API calls run on the control node (`delegate_to: localhost`), not on the
+target. The control node must be in the tailnet, because the integration API is
+meant to be reachable over Tailscale only. Newt itself connects to the public
+Pangolin endpoint returned by the API.
+
 ## Backup and restore
 
 Include `/etc/newt/newt.env` in the encrypted backup alongside `/srv`.
