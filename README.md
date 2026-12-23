@@ -74,7 +74,7 @@ Alle Secrets werden über `community.general.onepassword` aus dem Tresor **CI** 
 |---------|--------|
 | `Hetzner Cloud API` | `token` |
 | `Proxmox API` | `Host-Name`, `Benutzername`, `TokenID`, `Anmeldedaten`, `Pool` |
-| `Tailscale Token` | `Anmeldedaten` |
+| `Tailscale Token` | `Anmeldedaten`, optional `Docker` (Auth-Key mit denselben Tags plus `tag:komodo-client` für Docker-Hosts) |
 | `Tailscale Token - Initramfs` | `Anmeldedaten` (ephemerer Auth-Key für das Initramfs) |
 | `Komodo` | `Key`, `Secret` |
 | `Pangolin - Weinheim` | `Anmeldedaten`, `Host-Name`, `Organisation` |

@@ -1,4 +1,7 @@
 ---
+# Erwartet Variablen: host_tailscale_authkey, host_tailscale_args,
+# host_tailscale_komodo_tag; optional: docker
+#
 # Gerätezustand vor Installation/Start prüfen, nicht nur den laufenden Prozess.
 - name: Vorhandenen Host-Tailscale-Zustand prüfen
   ansible.builtin.stat:
@@ -38,12 +41,56 @@
     tailscale_authkey: ""
   when: host_tailscale_has_identity | bool
 
+# Tags hängen am Anmeldeschlüssel. Docker-Hosts brauchen zusätzlich
+# tag:komodo-client, sonst kommt Periphery nicht zu Komodo Core durch. Der
+# Schlüssel dafür steht im Feld "Docker" desselben 1Password-Eintrags. Fehlt er
+# oder ist er abgelaufen, läuft das Setup mit dem normalen Schlüssel weiter.
+- name: Anmeldeschlüssel für Docker-Hosts lesen
+  ansible.builtin.set_fact:
+    host_tailscale_docker_authkey: >-
+      {{ lookup('community.general.onepassword', 'Tailscale Token', field='Docker', vault='CI', errors='ignore')
+         | default('', true) }}
+  no_log: true
+  when:
+    - not host_tailscale_has_identity | bool
+    - docker | default(false) | bool
+
 - name: Tailscale nur ohne vorhandene Hostidentität anmelden
-  ansible.builtin.include_role:
-    name: artis3n.tailscale.machine
-  vars:
-    state: present
-    tailscale_up_skip: false
-    tailscale_authkey: "{{ host_tailscale_authkey }}"
-    tailscale_args: "--ssh --accept-dns=true --accept-routes=false --advertise-exit-node"
   when: not host_tailscale_has_identity | bool
+  block:
+    - name: Mit dem Schlüssel für Docker-Hosts anmelden, falls vorhanden
+      ansible.builtin.include_role:
+        name: artis3n.tailscale.machine
+      vars:
+        state: present
+        tailscale_up_skip: false
+        tailscale_authkey: "{{ host_tailscale_docker_authkey | default('', true) or host_tailscale_authkey }}"
+        tailscale_args: "{{ host_tailscale_args }}"
+  rescue:
+    - name: Mit dem normalen Schlüssel anmelden
+      ansible.builtin.include_role:
+        name: artis3n.tailscale.machine
+      vars:
+        state: present
+        tailscale_up_skip: false
+        tailscale_authkey: "{{ host_tailscale_authkey }}"
+        tailscale_args: "{{ host_tailscale_args }}"
+
+- name: Tailscale-Tags des Hosts lesen
+  ansible.builtin.command: tailscale status --json
+  register: host_tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: docker | default(false) | bool
+
+- name: Hinweis, wenn der Tag für Komodo fehlt
+  ansible.builtin.debug:
+    msg: >-
+      ACHTUNG: Diesem Host fehlt {{ host_tailscale_komodo_tag }}. Komodo wird ihn vermutlich
+      nicht sehen. In der Tailscale-Konsole unter Machines beim Host "Edit ACL tags" wählen,
+      den Tag ergänzen und danach dieses Playbook erneut starten.
+  when:
+    - docker | default(false) | bool
+    - host_tailscale_status.rc | default(1) == 0
+    - host_tailscale_komodo_tag not in ((host_tailscale_status.stdout | from_json).Self.Tags | default([], true))

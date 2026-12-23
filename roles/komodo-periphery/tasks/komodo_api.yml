@@ -1,13 +1,44 @@
 # SPDX-License-Identifier: MIT-0
 ---
-# Holt einmalig – nur beim Erstinstall – einen Onboarding-Key von Komodo Core.
-# Sobald Periphery seinen eigenen Key (periphery.key) erzeugt hat, ist der
-# Onboarding-Key überflüssig und wird nicht erneut angefordert.
+# Holt einen Onboarding-Key von Komodo Core, solange Core den Server nicht kennt.
+# Periphery erzeugt seinen eigenen Key (periphery.key) schon beim Start, auch wenn
+# die Anmeldung an Core scheitert. Der Key allein beweist also kein Onboarding.
 
-- name: Prüfen ob Periphery bereits onboarded ist (eigener Key vorhanden)
+- name: Prüfen, ob Periphery bereits einen eigenen Key hat
   ansible.builtin.stat:
     path: "{{ periphery_root_directory }}/keys/periphery.key"
   register: periphery_keyfile
+
+- name: Bekannte Server von Komodo Core abfragen
+  # Antwortet Core nicht, gilt ein Host mit eigenem Key weiter als angemeldet.
+  ansible.builtin.uri:
+    url: "{{ komodo_api_url }}/read/ListServers"
+    method: POST
+    headers:
+      X-Api-Key: "{{ komodo_api_key }}"
+      X-Api-Secret: "{{ komodo_api_secret }}"
+    body_format: json
+    body:
+      limit: 0
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  no_log: true
+  register: komodo_servers
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: periphery_keyfile.stat.exists
+
+- name: Onboarding-Bedarf bestimmen
+  # Auch der bisherige Name zählt: Nach einer Umbenennung bleibt der Key gültig.
+  ansible.builtin.set_fact:
+    periphery_needs_onboarding: >-
+      {{ not periphery_keyfile.stat.exists
+         or (komodo_servers.status | default(0) == 200
+             and komodo_servers.json | default([]) | map(attribute='name')
+                 | intersect([periphery_effective_connect_as, periphery_previous_connect_as]) | length == 0) }}
 
 - name: Onboarding-Key von Komodo Core anfordern
   # Admin-only API. Läuft vom Control-Node aus, damit die API-Credentials nicht
@@ -33,7 +64,7 @@
   no_log: true
   register: komodo_onboarding
   failed_when: false
-  when: not periphery_keyfile.stat.exists
+  when: periphery_needs_onboarding | bool
 
 - name: Antwort von Komodo Core prüfen
   # Eigener Task, weil no_log oben auch die Fehlerursache verdeckt.
@@ -44,12 +75,12 @@
       {{ komodo_onboarding.status | default('keiner') }}, -1 = nicht erreichbar):
       {{ komodo_onboarding.msg | default('keine Meldung') }}
       Ist Tailscale auf diesem Rechner verbunden und der API-Key gültig?
-  when: not periphery_keyfile.stat.exists
+  when: periphery_needs_onboarding | bool
 
 - name: Onboarding-Key übernehmen
   ansible.builtin.set_fact:
     periphery_onboarding_key: "{{ komodo_onboarding.json.private_key }}"
   no_log: true
   when:
-    - not periphery_keyfile.stat.exists
+    - periphery_needs_onboarding | bool
     - komodo_onboarding is not skipped

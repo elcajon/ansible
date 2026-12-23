@@ -43,3 +43,6 @@ periphery_include_disk_mounts:
 
 # Gültigkeit des Onboarding-Keys in Sekunden (nur für den ersten Connect nötig)
 periphery_onboarding_key_ttl: 3600
+
+# So oft wird nach dem Setup geprüft, ob Komodo den Server sieht (alle 5 Sekunden)
+periphery_verify_retries: 12

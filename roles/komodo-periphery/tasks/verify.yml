@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Prüft nach dem Start, ob Komodo Core den Server sieht. Bricht nie ab: Das
+# Setup ist auch ohne Komodo brauchbar.
+
+- name: Verbindung des Servers in Komodo Core prüfen
+  ansible.builtin.uri:
+    url: "{{ komodo_api_url }}/read/GetServerState"
+    method: POST
+    headers:
+      X-Api-Key: "{{ komodo_api_key }}"
+      X-Api-Secret: "{{ komodo_api_secret }}"
+    body_format: json
+    body:
+      server: "{{ periphery_effective_connect_as }}"
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  no_log: true
+  register: komodo_server_state
+  until: komodo_server_state.json.status | default('') == 'Ok'
+  retries: "{{ periphery_verify_retries }}"
+  delay: 5
+  changed_when: false
+  failed_when: false
+
+- name: Erreichbarkeit von Komodo Core vom Host aus prüfen
+  ansible.builtin.wait_for:
+    host: "{{ komodo_core_address | urlsplit('hostname') }}"
+    port: "{{ komodo_core_address | urlsplit('port') | default(80, true) }}"
+    timeout: 5
+  register: periphery_core_reachable
+  failed_when: false
+  when: komodo_server_state.json.status | default('') != 'Ok'
+
+- name: Hinweis, wenn Komodo den Server nicht sieht
+  ansible.builtin.debug:
+    msg: >-
+      ACHTUNG: Komodo sieht "{{ periphery_effective_connect_as }}" nicht.
+      {{ 'Der Host erreicht ' ~ komodo_core_address ~ ' nicht. Meist fehlt der Tailscale-Tag tag:komodo-client.'
+         if periphery_core_reachable.state | default('') != 'started'
+         else 'Komodo Core ist vom Host aus erreichbar, Details zeigt: journalctl -u periphery.' }}
+      Danach dieses Playbook erneut starten.
+  when: komodo_server_state.json.status | default('') != 'Ok'

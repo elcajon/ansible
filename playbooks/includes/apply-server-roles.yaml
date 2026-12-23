@@ -55,6 +55,15 @@
 - name: Ausstehende Dienst-Neustarts ausführen
   ansible.builtin.meta: flush_handlers
 
+- name: Prüfen, ob Komodo den Server sieht
+  ansible.builtin.include_role:
+    name: komodo-periphery
+    tasks_from: verify.yml
+  vars:
+    komodo_api_key: "{{ lookup('community.general.onepassword', 'Komodo', field='Key', vault='CI') }}"
+    komodo_api_secret: "{{ lookup('community.general.onepassword', 'Komodo', field='Secret', vault='CI') }}"
+  when: docker | bool
+
 - name: SSH deaktivieren (Login nur über Tailscale)
   ansible.builtin.include_role:
     name: security
