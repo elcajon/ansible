@@ -41,6 +41,10 @@ periphery_disable_terminals: false
 periphery_include_disk_mounts:
   - /etc/hostname
 
+# Bei Hosts mit eigenem Key bei Core nachfragen, ob der Server dort angemeldet
+# ist, und die Anmeldung sonst nachholen. Braucht die Komodo-API.
+periphery_check_registration: true
+
 # Gültigkeit des Onboarding-Keys in Sekunden (nur für den ersten Connect nötig)
 periphery_onboarding_key_ttl: 3600
 
