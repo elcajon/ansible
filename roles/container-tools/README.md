@@ -4,14 +4,21 @@ This role installs and configures container tools on a Debian-based server.
 
 ## Features
 
-- Installation of Docker via the official install script
-- Installation of [ctop](https://github.com/bcicen/ctop) (top-like interface for container metrics)
+- Installation of Docker from the official apt repository (`download.docker.com`).
+  Hosts that already have Docker are left unchanged.
+- `/etc/docker/daemon.json` for new installations: rotated logs (`local` driver)
+  and `live-restore`. An existing file is never overwritten.
+- `net.ipv4.ip_nonlocal_bind = 1` (`/etc/sysctl.d/99-nonlocal-bind.conf`), so
+  containers can bind to the Tailscale IP before `tailscale0` is up after a
+  reboot. `update-inventory` also applies this to existing Docker hosts.
+- Installation of [ctop](https://github.com/bcicen/ctop) to `/usr/local/bin/ctop`
 
 ## Variables
 
 | Variable | Default Value | Description |
 |----------|---------------|-------------|
 | install_docker | False | Enables the installation of Docker and ctop |
+| container_tools_docker_daemon_config | see [defaults/main.yml](defaults/main.yml) | Content of `daemon.json` for new installations |
 
 ## Example
 
@@ -21,14 +28,3 @@ This role installs and configures container tools on a Debian-based server.
     - role: container-tools
       install_docker: True
 ```
-
-## Dependencies
-
-This role has no external dependencies but requires internet access to download Docker.
-
-## Notes
-
-- Docker is only installed when the `install_docker` variable is set to `True`.
-- Installation is done via the official Docker install script.
-- ctop is automatically installed alongside Docker and placed in `/usr/local/bin/ctop`.
-- The latest ctop release is fetched dynamically from the GitHub API during installation.

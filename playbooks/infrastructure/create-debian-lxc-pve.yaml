@@ -10,7 +10,6 @@
     proxmox_token_id: "{{ lookup('community.general.onepassword', 'Proxmox API', field='TokenID', vault='CI') }}"
     proxmox_token_secret: "{{ lookup('community.general.onepassword', 'Proxmox API', field='Anmeldedaten', vault='CI') }}"
     mba_pubkey: "{{ lookup('community.general.onepassword', 'MBA SSH - Public Key', field='Benutzername', vault='CI') }}"
-    tailscale_token: "{{ lookup('community.general.onepassword', 'Tailscale Token', field='Anmeldedaten', vault='CI') }}"
     proxmox_pool: "{{ lookup('community.general.onepassword', 'Proxmox API', field='Pool', vault='CI') }}"
 
     # Der Proxmox-Host nutzt ein selbstsigniertes Zertifikat und es soll
@@ -20,20 +19,24 @@
     # -e proxmox_validate_certs=true aktivierbar.
     proxmox_validate_certs: false
 
+    # Wird bei Bedarf automatisch auf den Proxmox-Host geladen
+    lxc_template: debian-13-standard_13.6-1_amd64.tar.zst
+
+    # accept-new: neue Hostschlüssel übernehmen, geänderte ablehnen (wie ansible.cfg)
+    proxmox_ssh: "ssh -o StrictHostKeyChecking=accept-new root@{{ proxmox_host }}"
+
   vars_prompt:
     - name: server_name
       prompt: Enter the name of the server to create
       private: false
-      default: "docker"
 
     - name: lxc_pw
       prompt: Enter the password for the root user
       private: true
 
     - name: network_ip_mask
-      prompt: Enter the server's IP address and netmask (e.g. 192.168.0.10/24)
+      prompt: Enter the server's IP address and netmask (e.g. 10.10.0.50/23, must be unused)
       private: false
-      default: "10.10.0.5/23"
 
     - name: network_gateway
       prompt: Enter the server's gateway (e.g. 192.168.0.1)
@@ -62,6 +65,15 @@
       default: "false"
 
   tasks:
+    - name: Eingaben prüfen
+      # Name und IP haben bewusst keine Vorgabe: Ein versehentliches Enter würde
+      # sonst einen vorhandenen Server treffen.
+      ansible.builtin.assert:
+        that:
+          - server_name is match('^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$')
+          - network_ip_mask is match('^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$')
+        fail_msg: Servername oder IP-Adresse mit Netzmaske (z. B. 10.10.0.50/23) fehlt oder ist ungültig.
+
     - name: Check Tailscale configuration
       block:
         - name: Read Tailscale node information for server name
@@ -83,6 +95,18 @@
       when: not use_existing | default(false)
 
       block:
+        - name: Container-Template auf dem Proxmox-Host bereitstellen
+          ansible.builtin.shell: |
+            {{ proxmox_ssh }} "
+              if [ -f '/var/lib/vz/template/cache/{{ lxc_template }}' ]; then
+                echo vorhanden
+              else
+                pveam update && pveam download local '{{ lxc_template }}'
+              fi
+            "
+          register: lxc_template_result
+          changed_when: "'vorhanden' not in lxc_template_result.stdout"
+
         - name: Create new LXC server
           community.proxmox.proxmox:
             node: proxmox
@@ -104,7 +128,7 @@
             onboot: 1
             hostname: "{{ server_name }}"
             password: "{{ lxc_pw }}"
-            ostemplate: "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
+            ostemplate: "local:vztmpl/{{ lxc_template }}"
             timezone: host
             unprivileged: true
             pool: "{{ proxmox_pool }}"
@@ -120,7 +144,7 @@
 
         - name: Prepare container for Docker (if selected)
           ansible.builtin.shell: |
-            ssh root@{{ proxmox_host }} "
+            {{ proxmox_ssh }} "
               sed -i -e '
                 s/^features:.*/features: keyctl=1,nesting=1/
               ' /etc/pve/lxc/{{ vmid }}.conf
@@ -130,9 +154,13 @@
 
         - name: Prepare container for Tailscale (if selected)
           ansible.builtin.shell: |
-            ssh root@{{ proxmox_host }} \
-              "echo -e 'lxc.cgroup2.devices.allow: c 10:200 rwm\nlxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file' \
-                >> /etc/pve/lxc/{{ vmid }}.conf"
+            {{ proxmox_ssh }} "
+              grep -qF 'dev/net/tun' /etc/pve/lxc/{{ vmid }}.conf ||
+              printf '%s\n' \
+                'lxc.cgroup2.devices.allow: c 10:200 rwm' \
+                'lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file' \
+                >> /etc/pve/lxc/{{ vmid }}.conf
+            "
           changed_when: true
           when: not use_existing | default(false) and tailscale | bool
 
@@ -148,11 +176,22 @@
             vmid: "{{ vmid }}"
             state: started
           when: not use_existing | default(false)
+
+        - name: Alten SSH-Hostschlüssel der IP vergessen # noqa: no-handler
+          # Der Server wurde gerade neu angelegt; ein vorhandener Eintrag gehört zu
+          # einem früheren Server mit derselben IP und würde die Verbindung verhindern.
+          ansible.builtin.known_hosts:
+            name: "{{ server_ip }}"
+            state: absent
+          when: lxc_info is changed
+
     - name: Prepare for Ansible configuration
       block:
         - name: Add target host to dynamic inventory
           ansible.builtin.add_host:
-            name: "{{ use_existing | default(false) | ternary(tailscale_ip, server_ip) }}"
+            # Name statt IP, damit inventories/host_vars/<name>.yml greift
+            name: "{{ server_name }}"
+            ansible_host: "{{ use_existing | default(false) | ternary(tailscale_ip, server_ip) }}"
             groups: proxmox_lxc
             ansible_user: root
             server_name: "{{ server_name }}"
@@ -173,17 +212,18 @@
           block:
             - name: Adjust PermitRootLogin in sshd_config
               ansible.builtin.shell: |
-                ssh root@{{ proxmox_host }} "
+                {{ proxmox_ssh }} "
                 lxc-attach -n {{ vmid }} -- sed -i 's/^#PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
                 "
               changed_when: true
 
             - name: Restart SSH service
               ansible.builtin.shell: |
-                ssh root@{{ proxmox_host }} "
+                {{ proxmox_ssh }} "
                 lxc-attach -n {{ vmid }} -- systemctl restart ssh
                 "
               changed_when: true
+
 - name: Configure server with roles
   hosts: proxmox_lxc
   gather_facts: true

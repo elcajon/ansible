@@ -21,11 +21,29 @@
     body_format: json
     body:
       name: "ansible-{{ periphery_effective_connect_as }}"
+      # Kurzlebig: Der Key wird nur für die erste Verbindung gebraucht.
+      # Millisekunden seit Epoch.
+      expires: "{{ ((now().timestamp() | int) + periphery_onboarding_key_ttl) * 1000 }}"
     status_code: 200
   delegate_to: localhost
   become: false
+  vars:
+    # Der Interpreter aus den Plays (/usr/bin/python3) gilt für den Zielhost
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   no_log: true
   register: komodo_onboarding
+  failed_when: false
+  when: not periphery_keyfile.stat.exists
+
+- name: Antwort von Komodo Core prüfen
+  # Eigener Task, weil no_log oben auch die Fehlerursache verdeckt.
+  ansible.builtin.assert:
+    that: komodo_onboarding.status | default(0) == 200
+    fail_msg: >-
+      Komodo Core hat keinen Onboarding-Key geliefert (HTTP-Status
+      {{ komodo_onboarding.status | default('keiner') }}, -1 = nicht erreichbar):
+      {{ komodo_onboarding.msg | default('keine Meldung') }}
+      Ist Tailscale auf diesem Rechner verbunden und der API-Key gültig?
   when: not periphery_keyfile.stat.exists
 
 - name: Onboarding-Key übernehmen

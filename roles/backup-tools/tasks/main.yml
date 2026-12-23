@@ -6,7 +6,7 @@
 - name: RCLONE installieren # noqa: command-instead-of-module
   ansible.builtin.shell: |
     set -o pipefail
-    curl https://rclone.org/install.sh | bash
+    curl -fsSL https://rclone.org/install.sh | bash
   args:
     creates: /usr/bin/rclone
     executable: /bin/bash

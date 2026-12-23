@@ -38,6 +38,7 @@ as a systemd service** (instead of in a container), analogous to the
 | `periphery_root_directory` | `/srv/komodo-periphery` | Root dir (mirrors compose `PERIPHERY_ROOT_DIRECTORY`). |
 | `periphery_stack_dir` | `/srv` | Stack dir (mirrors compose `PERIPHERY_STACK_DIR`). |
 | `periphery_include_disk_mounts` | `[/etc/hostname]` | Disk-report whitelist (mirrors compose). |
+| `periphery_onboarding_key_ttl` | `3600` | Lifetime of the onboarding key in seconds. |
 | `periphery_disable_terminals` | `false` | Disable remote shell access. |
 
 ## Notes

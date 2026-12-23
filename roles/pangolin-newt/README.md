@@ -40,21 +40,12 @@ same identity simultaneously. Initramfs Tailscale remains a separate boot identi
 | Variable | Default Value | Description |
 |----------|---------------|-------------|
 | install_newt | False | Enables the installation and configuration of Newt |
-| newt_client_id | "" | The ID for the Newt client |
-| newt_client_secret | "" | The secret for the Newt client |
-| newt_client_endpoint | "https://connect.nwt.today" | The endpoint for the Newt client |
+| site_name | "Remote Server" | Name of the Pangolin site to create |
+| pangolin_api_endpoint | "https://api.example.com/v1" | Base URL of the integration API |
+| pangolin_api_token | "" | API token |
+| pangolin_organization_id | "org-1" | Pangolin organization |
 
-## Example
-
-```yaml
-- hosts: all
-  roles:
-    - role: pangolin-newt
-      install_newt: True
-      newt_client_id: "my-newt-id"
-      newt_client_secret: "my-newt-secret"
-      newt_client_endpoint: "https://connect.nwt.today"
-```
+The setup playbooks set these from the 1Password item `Pangolin - Weinheim`.
 
 ## Dependencies
 
@@ -65,4 +56,3 @@ This role has no external dependencies but requires internet access to download 
 - Newt is only installed and configured when the `install_newt` variable is set to `True`.
 - The role sets up both an update script and a systemd service for Newt.
 - The update script is set up as a daily cron job to keep Newt current.
-- For setting up the systemd service, the variables `newt_client_id`, `newt_client_secret` and `newt_client_endpoint` are required.

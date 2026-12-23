@@ -1,6 +1,7 @@
 [Unit]
 Description=Newt VPN Client
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 # Zugangsdaten liegen in einer nur für root lesbaren EnvironmentFile statt auf
@@ -9,6 +10,7 @@ After=network.target
 EnvironmentFile=/etc/newt/newt.env
 ExecStart=/usr/local/bin/newt
 Restart=always
+RestartSec=5
 User=root
 
 [Install]

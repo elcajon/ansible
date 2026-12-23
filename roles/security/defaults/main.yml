@@ -4,10 +4,12 @@
 
 # SSH-Dienst deaktivieren, wenn der Host nur über Tailscale erreichbar sein soll
 security_disable_ssh_for_tailscale: false
+# true: Abschaltung überspringen; das Playbook ruft tasks/disable_ssh.yml später selbst auf
+security_defer_ssh_disable: false
 
 # --- SSH-Hardening ---
-# Wird als Drop-in nach /etc/ssh/sshd_config.d/99-hardening.conf geschrieben,
-# damit es nicht von Cloud-Init- oder Distributions-Drop-ins überschrieben wird.
+# Wird als Drop-in nach /etc/ssh/sshd_config.d/00-hardening.conf geschrieben,
+# damit es vor Cloud-Init- und Distributions-Drop-ins greift (erster Treffer gewinnt).
 # PermitRootLogin bleibt "prohibit-password", da sich Ansible als root per
 # SSH-Key verbindet – nur Passwort-Login für root wird unterbunden.
 security_ssh_hardening_options:

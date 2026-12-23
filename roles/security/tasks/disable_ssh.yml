@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Schaltet den SSH-Dienst ab, wenn der Host nur über Tailscale SSH erreichbar
+# sein soll. Die Setup-Playbooks rufen diese Datei als letzten Schritt auf
+# (security_defer_ssh_disable), weil sie selbst noch über sshd verbunden sind.
+
+- name: Tailscale-Status für die SSH-Abschaltung lesen
+  ansible.builtin.command: tailscale status --json
+  register: security_tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Tailscale-Einstellungen für die SSH-Abschaltung lesen
+  ansible.builtin.command: tailscale debug prefs
+  register: security_tailscale_prefs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Prüfen, ob Tailscale SSH den Zugang übernimmt
+  ansible.builtin.set_fact:
+    security_tailscale_ssh_ready: >-
+      {{ security_tailscale_status.rc | default(1) == 0
+         and security_tailscale_prefs.rc | default(1) == 0
+         and (security_tailscale_status.stdout | from_json).BackendState | default('') == 'Running'
+         and (security_tailscale_prefs.stdout | from_json).RunSSH | default(false) }}
+
+- name: Hinweis, wenn SSH aus Sicherheitsgründen aktiv bleibt
+  ansible.builtin.debug:
+    msg: >-
+      ACHTUNG: SSH bleibt auf {{ inventory_hostname }} unverändert, weil Tailscale
+      nicht verbunden ist oder Tailscale SSH ausgeschaltet ist. Sonst wäre der
+      Host nicht mehr erreichbar.
+  when:
+    - security_disable_ssh_for_tailscale | bool or 'tailscale' in ansible_facts.packages
+    - not (security_tailscale_ssh_ready | bool)
+
+- name: SSH-Dienst stoppen und maskieren
+  # masked: true verhindert, dass der Dienst von irgendetwas wieder gestartet wird,
+  # insbesondere durch dpkg-postinst bei einem openssh-server-Update.
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop:
+    - ssh.service
+    - ssh.socket
+  when:
+    - security_disable_ssh_for_tailscale | bool or 'tailscale' in ansible_facts.packages
+    - security_tailscale_ssh_ready | bool
