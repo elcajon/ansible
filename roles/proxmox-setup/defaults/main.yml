@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # CPU-Frequenzsteuerung: Proxmox bootet standardmäßig mit dem Governor
 # "performance". Auf Mobile-CPUs (z. B. i7-1260P im Mini-PC) taktet die CPU

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Schaltet den SSH-Dienst ab, wenn der Host nur über Tailscale SSH erreichbar
 # sein soll. Die Setup-Playbooks rufen diese Datei als letzten Schritt auf

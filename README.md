@@ -85,4 +85,4 @@ Alle Secrets werden über `community.general.onepassword` aus dem Tresor **CI** 
 
 ## Lizenz
 
-MIT
+[MIT](LICENSE)

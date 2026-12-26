@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Ermittelt den Servernamen, unter dem sich Periphery bei Komodo Core meldet.
 # Setup- und Update-Playbooks müssen denselben Namen ergeben, sonst schreibt

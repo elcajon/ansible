@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Prüft nach dem Start, ob Komodo Core den Server sieht. Bricht nie ab: Das
 # Setup ist auch ohne Komodo brauchbar.

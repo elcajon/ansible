@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Container veröffentlichen ihre Ports auf der Tailscale-IP. Nach einem Neustart
 # ist Docker oft vor tailscale0 bereit; ohne diese Einstellung schlägt das

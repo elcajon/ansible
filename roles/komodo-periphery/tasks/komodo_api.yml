@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Holt einen Onboarding-Key von Komodo Core, solange Core den Server nicht kennt.
 # Periphery erzeugt seinen eigenen Key (periphery.key) schon beim Start, auch wenn
