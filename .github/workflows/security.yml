@@ -4,12 +4,17 @@ name: Security
 on:
   pull_request:
     branches: ["main"]
-  push:
-    branches-ignore: ["main"]
+  # Weekly on main: full history for secrets, baseline for CodeQL
+  schedule:
+    - cron: "43 5 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   secret-scan:
@@ -25,8 +30,6 @@ jobs:
       - name: Run TruffleHog OSS
         uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         with:
-          base: main
-          head: HEAD
           path: .
           extra_args: --debug --only-verified
 
