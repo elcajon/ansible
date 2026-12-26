@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # tasks file for base-system
 - name: Include Linux-specific tasks for Debian-based systems

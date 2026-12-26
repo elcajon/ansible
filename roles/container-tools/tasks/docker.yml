@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT-0
+# SPDX-License-Identifier: MIT
 ---
 # Docker aus dem offiziellen apt-Repository installieren. Hosts mit vorhandenem
 # Docker (z. B. über get.docker.com installiert) bleiben unverändert.
