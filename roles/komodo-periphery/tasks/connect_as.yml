@@ -6,6 +6,12 @@
 # (oft eine IP), sondern der Tailscale-HostName – derselbe Name, den das
 # Tailscale-Inventar (update-inventory.yaml) als inventory_hostname liefert.
 
+- name: Look up the address of Komodo Core
+  # Before Periphery is changed and without no_log, so that a failed lookup shows its cause.
+  ansible.builtin.assert:
+    that: komodo_core_address | urlsplit('hostname') | length > 0
+    quiet: true
+
 - name: Tailscale-HostName für connect_as ermitteln
   ansible.builtin.command: tailscale status --json
   register: periphery_tailscale_status

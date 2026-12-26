@@ -32,7 +32,8 @@ as a systemd service** (instead of in a container), analogous to the
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `install_periphery` | `false` | Install/configure Periphery on this host. |
-| `komodo_core_address` | `http://100.90.80.191:8080` | Address Periphery dials (outbound mode). Core's **Tailscale IP** — DNS-independent and avoids the `/etc/hosts` short-name trap on the Core host itself (where `pangolin` resolves to `127.0.1.1`). Fallback on IP change: the FQDN `http://pangolin.stern-chimera.ts.net:8080` (never the short name). |
+| `komodo_core_host` | `pangolin` | Tailscale name of the host that runs Komodo Core. |
+| `komodo_core_address` | `http://<Tailscale IP of komodo_core_host>:8080` | Address Periphery dials (outbound mode). The control node looks up the IP with `tailscale ip -4`, so it must be in the tailnet. The hosts get the **IP**: it needs no DNS and avoids the `/etc/hosts` short-name trap on the Core host itself (where the short name resolves to `127.0.1.1`). If Core gets a new IP, the next run writes it. |
 | `komodo_api_url` | `{{ komodo_core_address }}` | Komodo Core API endpoint for `CreateOnboardingKey`. Must be the **internal** Core address — the public UI URL (`op://CI/Komodo/URL`, `https://komodo.max-venz.io`) sits behind the Pangolin auth proxy and rejects API calls with HTTP 302. |
 | `komodo_api_key` / `komodo_api_secret` | `""` | Admin API credentials. Inject from `op://CI/Komodo/{Key,Secret}`. |
 | `periphery_connect_as` | `""` (auto) | Server name registered in Komodo. Empty = the host's **Tailscale HostName** (fallback: `ansible_facts.hostname`), so setup and update playbooks write the same name. |
@@ -53,7 +54,7 @@ as a systemd service** (instead of in a container), analogous to the
   onboarding key if not. After fixing the tag, just run the playbook
   again, using the host's Tailscale name.
 - Both `komodo_core_address` (agent connection) and `komodo_api_url` (admin API
-  call) use the **internal** Core address (Core's Tailscale IP `100.90.80.191:8080`).
+  call) use the **internal** Core address (Core's Tailscale IP, port 8080).
   The public UI URL `https://komodo.max-venz.io` is behind the Pangolin auth proxy
   and cannot be used for API calls (returns HTTP 302 to a login page).
 - `connect_as` must match the server name registered in Komodo. Core matches
