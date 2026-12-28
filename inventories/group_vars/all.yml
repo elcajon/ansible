@@ -1,0 +1,8 @@
+---
+# Tailscale CLI on the control node, only for commands that run there. The macOS
+# app ships it inside the app bundle and does not put it on the PATH; the
+# inventory (tailscale.py) uses the same path.
+tailscale_local_command: >-
+  {{ '/Applications/Tailscale.app/Contents/MacOS/Tailscale'
+     if '/Applications/Tailscale.app/Contents/MacOS/Tailscale' is ansible.builtin.file
+     else 'tailscale' }}
