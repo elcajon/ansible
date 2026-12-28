@@ -1,41 +1,44 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The defaults and the first four packageRules are shared between several repositories, keep them in sync. Everything after them is specific to this repository.",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    ":configMigration",
+    "helpers:pinGitHubActionDigestsToSemver"
   ],
+  "timezone": "Europe/Berlin",
+  "rebaseWhen": "behind-base-branch",
+  "labels": ["dependencies"],
+  "commitMessagePrefix": "⬆️",
+  "commitMessageTopic": "{{depName}}",
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "Automerge non-major updates (minor, patch, digest, pin) once CI is green",
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest",
-        "pin",
-        "pinDigest"
-      ],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
+      "description": "Merge minor, patch and pin updates automatically once CI is green. Digest updates carry no version and stay manual",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
+      "automerge": true
     },
     {
-      "description": "Major updates always require manual review",
-      "matchUpdateTypes": [
-        "major"
-      ],
+      "description": "Major updates need a manual review",
+      "matchUpdateTypes": ["major"],
       "automerge": false
     },
     {
+      "description": "ghcr.io provides no release timestamps. Without this rule Renovate would hold back every update from there forever",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/**"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Digest updates often have no release timestamp either and are reviewed by hand, so they need no waiting time",
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "Keep Ansible CI on Python <3.15 while ansible-core 2.21 supports controller Python 3.12-3.14; revisit with an Ansible upgrade",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchDepNames": [
-        "python"
-      ],
-      "matchFileNames": [
-        ".github/workflows/ci.yml"
-      ],
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "matchFileNames": [".github/workflows/ci.yml"],
       "allowedVersions": "<3.15"
     }
   ]
