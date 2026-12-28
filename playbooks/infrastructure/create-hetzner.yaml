@@ -75,7 +75,7 @@
 
   tasks:
     - name: Read Tailscale node information for server name
-      ansible.builtin.command: "tailscale ip -4 {{ server_name }}"
+      ansible.builtin.command: "{{ tailscale_local_command }} ip -4 {{ server_name }}"
       register: tailscale_info
       failed_when: false
       changed_when: false

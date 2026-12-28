@@ -9,10 +9,10 @@ install_periphery: false
 # Tailscale name of the host that runs Komodo Core.
 komodo_core_host: pangolin
 # Address Periphery dials (outbound mode). The control node looks up Core's
-# Tailscale IP, so the config on the hosts holds the IP and needs no DNS. Never
-# use the short name there: on the Core host itself /etc/hosts resolves it to
-# 127.0.1.1 (connection refused).
-komodo_core_address: "http://{{ lookup('ansible.builtin.pipe', 'tailscale ip -4 ' ~ (komodo_core_host | quote)) }}:8080"
+# Tailscale IP (CLI path: inventories/group_vars/all.yml), so the config on the
+# hosts holds the IP and needs no DNS. Never use the short name there: on the
+# Core host itself /etc/hosts resolves it to 127.0.1.1 (connection refused).
+komodo_core_address: "http://{{ lookup('ansible.builtin.pipe', (tailscale_local_command | quote) ~ ' ip -4 ' ~ (komodo_core_host | quote)) }}:8080"
 
 # Komodo-Core-API-Endpoint für Admin-Calls (CreateOnboardingKey).
 # Achtung: NICHT die öffentliche UI-URL (op://CI/Komodo/URL) verwenden – die
