@@ -14,8 +14,8 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "Merge minor, patch and pin updates automatically once CI is green. Digest updates carry no version and stay manual",
-      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
+      "description": "Merge everything except major updates automatically once CI is green",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
       "automerge": true
     },
     {
@@ -30,7 +30,7 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Digest updates often have no release timestamp either and are reviewed by hand, so they need no waiting time",
+      "description": "Digest updates often have no release timestamp either. With a waiting time Renovate would hold them back forever",
       "matchUpdateTypes": ["digest", "pinDigest"],
       "minimumReleaseAge": null
     },
